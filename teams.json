@@ -1,14 +1,5 @@
 {
   "time": "00:00",
-  "teams": [
-    {
-      "name": "CODE CREED",
-      "members": [
-        "AIFA",
-        "BRINO",
-        "FAHIZ"
-      ]
-    }
-  ],
-  "revision": 1
+  "teams": [],
+  "revision": 2
 }
