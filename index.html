@@ -74,13 +74,28 @@ const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&g
 async function read(auth=false){
 let v=++version
 if(local){data=JSON.parse(localStorage.srinex||'null')||initial;return}
-let res=await fetch(auth?api:'teams.json',{cache:'no-store',headers:auth?{Authorization:'Bearer '+token}:{}})
+if(!auth){data=await (await fetch('teams.json',{cache:'no-store'})).json();return}
+let res
+for(let attempt=0;attempt<2;attempt++){
+ try{
+ res=await fetch(api+'?admin='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000),headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token}})
+ if(res.status<500||attempt)break
+ }catch{if(attempt)throw Error('Cannot reach api.github.com. Check your network or browser filters, then retry.')}
+ if(v!==version)return
+}
 if(v!==version)return
-if(res.status===404){if(auth){let check=await fetch(api.replace('teams.json','index.html'),{headers:{Authorization:'Bearer '+token}});if(!check.ok)throw Error('Check repository access and index.html.')}data=initial;sha='';return}
-if(!res.ok)throw Error('Cannot load teams. Check access or try again.')
-let obj=await res.json()
-if(v!==version)return
-if(auth){sha=obj.sha;data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(obj.content),x=>x.charCodeAt(0))))}else data=obj
+if(res.status===401)throw Error('GitHub rejected this token (401). Paste the full token again or replace it if expired or revoked.')
+if(res.status===429||res.headers.get('x-ratelimit-remaining')==='0'&&!res.ok)throw Error('GitHub request limit reached. Try again later.')
+if(res.status===403)throw Error('GitHub denied access (403). Check that the token includes BrinoXIX/srinex and Contents read and write.')
+if(res.status===404)throw Error('GitHub could not find teams.json (404). Check repository access.')
+if(!res.ok)throw Error('GitHub returned HTTP '+res.status+'. Please retry.')
+try{
+ let obj=await res.json()
+ if(v!==version)return
+ let row=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(obj.content.replace(/\\s/g,'')),x=>x.charCodeAt(0))))
+ if(!obj.sha||!Array.isArray(row.teams)||typeof row.time!=='string')throw Error()
+ sha=obj.sha;data=row
+}catch{throw Error('GitHub responded but the roster could not be decoded. Retry before changing your token.')}
 }
 function list(admin=false){return data.teams.map((a,i)=>'<article><h3>'+String(i+1).padStart(2,'0')+' · '+esc(a.name)+'</h3>'+a.members.map(esc).join(' • ')+(admin?'<div class=row><button onclick="edit='+i+';dashboard();scrollTo(0,0)">Edit</button><button onclick="removeTeam('+i+')">Delete</button></div>':'')+'</article>').join('')||'<p>Teams will appear here when the organizers publish them.</p>'}
 async function save(next){
@@ -259,22 +274,28 @@ const key='srinex:admin:'+repo
 function clearLogin(){token=sha='';try{sessionStorage.removeItem(key)}catch{}}
 function logout(){clearLogin();location.hash='home'}
 async function openAdmin(value,remember){
+ value=value.replace(/^Bearer\s+/i,'').replace(/[\s\u200b-\u200d\ufeff]/g,'')
+ if(!/^[a-zA-Z0-9_]+$/.test(value)){clearLogin();login();$('#msg').textContent='Paste only the GitHub token, without quotes or extra text.';return}
  token=value
  main.innerHTML='<section class=panel>Opening dashboard…</section>'
- let pending=version+1
+ let pending=version+1,loaded=false
  try{
   await read(true)
   if(version!==pending||page!=='admin')return
+  loaded=true
   if(remember)try{sessionStorage.setItem(key,value)}catch{}
   dashboard()
  }catch(err){
   if(version!==pending||page!=='admin')return
-  clearLogin();login();$('#msg').textContent='Could not restore access. Check your token and connection.'
+  if(!loaded&&/\(401\)|\(403\)/.test(err.message)){clearLogin();login();$('#msg').textContent=err.message;return}
+  main.innerHTML='<section class="panel gate"><h2>CONTROL <b>ROOM</b></h2><p role=alert id=reason></p><div class=row><button id=retry class=gold>Retry</button><button onclick="clearLogin();login()">Use another token</button></div></section>'
+  $('#reason').textContent=loaded?'GitHub accepted the token, but the dashboard could not open. Retry or refresh this page.':err.message
+  $('#retry').onclick=()=>openAdmin(value,remember)
  }
 }
 function login(){
 main.innerHTML='<section class="panel gate">'+bot(0)+'<div class=tag>SRINEX 2.0 / ORGANIZER</div><h2>CONTROL <b>ROOM</b></h2><p>Use a fine-grained GitHub token for '+esc(repo)+' with Contents read and write access.</p><form><label>Repository token<input type=password autocomplete=off required></label><label style="margin-bottom:18px"><input id=remember type=checkbox checked style="width:auto;margin:0 8px 0 0">Keep me signed in on refresh in this tab</label><p style="font-size:14px">This saves your token in tab session storage. Use only on a trusted device and sign out when finished.</p><button class=gold style="margin:auto">Open dashboard</button></form><p id=msg role=status></p></section>'
-$('form').onsubmit=e=>{e.preventDefault();openAdmin($('input').value.trim(),$('#remember').checked)}
+$('form').onsubmit=e=>{e.preventDefault();openAdmin($('input[type=password]').value.trim(),$('#remember').checked)}
 }
 function route(){
 version++;edit=-1;page=location.hash.slice(1)||'home';scrollTo(0,0)
