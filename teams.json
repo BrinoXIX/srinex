@@ -2,17 +2,6 @@
   "time": "00:00",
   "teams": [
     {
-      "name": "Hacking Machans",
-      "members": [
-        "Thomas",
-        "akhil sha",
-        "aditya cs",
-        "mridul",
-        "athuljith",
-        "anudeep"
-      ]
-    },
-    {
       "name": "D BOSS GANG",
       "members": [
         "BM Akash",
@@ -24,5 +13,5 @@
       ]
     }
   ],
-  "revision": 6
+  "revision": 7
 }
