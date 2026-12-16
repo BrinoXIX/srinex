@@ -2,17 +2,6 @@
   "time": "00:00",
   "teams": [
     {
-      "name": "CODE CREED",
-      "members": [
-        "Aifa",
-        "brino",
-        "fahiz",
-        "abhishek",
-        "sheetal",
-        "shravya"
-      ]
-    },
-    {
       "name": "Hacking Machans",
       "members": [
         "Thomas",
@@ -35,5 +24,5 @@
       ]
     }
   ],
-  "revision": 5
+  "revision": 6
 }
