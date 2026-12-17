@@ -113,7 +113,7 @@ async function bearer(){
 }
 async function adminRPC(task,body={}){
  try{return await request('/rest/v1/rpc/'+task,body,await bearer())}
- catch(e){if([401,403].includes(e.status)){remember(null);if(page==='admin')login('Sign in with the confirmed organizer account.')}throw e}
+ catch(e){if([401,403].includes(e.status)){remember(null);if(page==='admin')login('Sign in with your organizer account.')}throw e}
 }
 function logout(){let access=session?.access;remember(null);location.hash='home';if(access)request('/auth/v1/logout?scope=local',{},access).catch(()=>{})}
 async function openAdmin(){
@@ -121,22 +121,23 @@ async function openAdmin(){
  const id=version
  main.innerHTML='<section class=panel>Opening Control Room…</section>'
  try{let row=await adminRPC('organizer_state');if(id!==version)return;data=row;rememberRoster();dashboard()}
- catch(e){if(id===version)login(session?'Could not load the dashboard. Check your connection and retry.':'Sign in with the confirmed organizer email.')}
+ catch(e){if(id===version)login(session?'Could not load the dashboard. Check your connection and retry.':'Sign in with your organizer username or email.')}
 }
 function login(note=''){
  main.innerHTML=`<section class="panel gate">${bot(0)}<div class=tag>SRINEX 2.0 / ORGANIZER</div><h2>CONTROL <b>ROOM</b></h2>
- <form id=access><label>Email<input type=email id=email autocomplete=username required></label><label>Password<input type=password id=pw minlength=10 autocomplete=current-password required placeholder="At least 10 characters"></label>
- <button class=gold>Sign in</button><p id=msg role=status></p><button type=submit id=setup>First time? Set up account</button><p>Use your organizer email and choose a new password for setup. Confirm the email, then return here to sign in. Sign out on shared devices.</p></form></section>`
+ <form id=access><label>Admin username or organizer email<input type=text autocapitalize=none spellcheck=false placeholder="admin1" id=email autocomplete=username required></label><label>Password<input type=password id=pw minlength=10 autocomplete=current-password required placeholder="At least 10 characters"></label>
+ <button class=gold>Sign in</button><p id=msg role=status></p><p>Use your assigned admin username or existing organizer email. Sign out on shared devices.</p></form></section>`
  const form=$('#access'),msg=$('#msg');msg.textContent=note
  form.onsubmit=async e=>{
- e.preventDefault();let create=e.submitter?.id==='setup',payload={email:$('#email').value.trim(),password:$('#pw').value}
- form.querySelectorAll('button').forEach(b=>b.disabled=true);msg.textContent=create?'Setting up…':'Signing in…'
+ e.preventDefault();let user=$('#email').value.trim().toLowerCase(),payload={email:/^admin[1-4]$/.test(user)?user+'@srinex.invalid':user,password:$('#pw').value}
+ if(!user.includes('@')&&!/^admin[1-4]$/.test(user)){msg.textContent='Enter admin1 through admin4 or your organizer email.';return}
+ form.querySelectorAll('button').forEach(b=>b.disabled=true);msg.textContent='Signing in…'
  try{
- let result=await request(create?'/auth/v1/signup':'/auth/v1/token?grant_type=password',payload)
+ let result=await request('/auth/v1/token?grant_type=password',payload)
  if(!form.isConnected)return
  if(!result?.access_token){msg.textContent='Check your email for a confirmation link. After confirming, return to this tab and choose Sign in.';return}
  remember(result);await openAdmin()
- }catch(e){msg.textContent=e.status===429?'Too many attempts. Try again later.':!e.status?'Connection failed. Please retry.':create?'Setup failed. If you already registered, choose Sign in.':'Check your email, password and confirmation link.'}
+ }catch(e){msg.textContent=e.status===429?'Too many attempts. Try again later.':!e.status?'Connection failed. Please retry.':'Check your username or email and password.'}
  finally{form.querySelectorAll('button').forEach(b=>b.disabled=false)}
  }
 }
