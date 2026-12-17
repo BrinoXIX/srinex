@@ -1,15 +1,5 @@
 {
   "time": "00:00",
-  "teams": [
-    {
-      "name": "Brinohooman",
-      "members": [
-        "K",
-        "B",
-        "A"
-      ],
-      "avatar": 0
-    }
-  ],
-  "revision": 15
+  "teams": [],
+  "revision": 16
 }
