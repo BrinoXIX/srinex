@@ -1,19 +1,5 @@
 {
   "time": "00:00",
-  "teams": [
-    {
-      "name": "Ibrino",
-      "members": [
-        "Q",
-        "W",
-        "E",
-        "R",
-        "T",
-        "Y"
-      ],
-      "avatar": 5,
-      "year": 2
-    }
-  ],
-  "revision": 19
+  "teams": [],
+  "revision": 20
 }
