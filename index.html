@@ -287,7 +287,10 @@ function clearLogin(){inboxKey='';token=sha='';try{sessionStorage.removeItem(key
 function logout(){clearLogin();location.hash='home'}
 async function openAdmin(value,remember){
  value=value.replace(/^Bearer\s+/i,'').replace(/[\s\u200b-\u200d\ufeff]/g,'')
- if(!/^[a-zA-Z0-9_]+$/.test(value)){clearLogin();login();$('#msg').textContent='Paste only the GitHub token, without quotes or extra text.';return}
+ if(!/^github_pat_[A-Za-z0-9_]+$/.test(value)){
+clearLogin();login()
+$('#msg').textContent=/^xsmtpsib-/i.test(value)?'This is an email SMTP key. It was blocked on this device. Use a GitHub token beginning with github_pat_.':/^[a-f0-9]{48}$/i.test(value)?'That key is for Team registrations after sign-in. Sign in with a GitHub token first.':'Use a fine-grained GitHub token starting with github_pat_.'
+return}
  token=value
  main.innerHTML='<section class=panel>Opening dashboard…</section>'
  let pending=version+1,loaded=false
@@ -306,7 +309,7 @@ async function openAdmin(value,remember){
  }
 }
 function login(){
-main.innerHTML='<section class="panel gate">'+bot(0)+'<div class=tag>SRINEX 2.0 / ORGANIZER</div><h2>CONTROL <b>ROOM</b></h2><p>Use a fine-grained GitHub token for '+esc(repo)+' with Contents read and write access.</p><form><label>Repository token<input type=password autocomplete=off required></label><label style="margin-bottom:18px"><input id=remember type=checkbox checked style="width:auto;margin:0 8px 0 0">Keep me signed in on refresh in this tab</label><p style="font-size:14px">This saves your token in tab session storage. Use only on a trusted device and sign out when finished.</p><button class=gold style="margin:auto">Open dashboard</button></form><p id=msg role=status></p></section>'
+main.innerHTML='<section class="panel gate">'+bot(0)+'<div class=tag>SRINEX 2.0 / ORGANIZER</div><h2>CONTROL <b>ROOM</b></h2><p>Choose Only select repositories → BrinoXIX/srinex and set Contents to Read and write.</p><a href="https://github.com/settings/personal-access-tokens/new?name=SRINEX%20Admin&amp;target_name=BrinoXIX&amp;expires_in=7&amp;contents=write" target="_blank" rel="noopener noreferrer" style="color:#75ffdf;text-decoration:underline;margin:14px">Create a GitHub token ↗</a><form><label>Fine-grained GitHub token<input type=password placeholder="github_pat_…" autocomplete=new-password required></label><label style="margin-bottom:18px"><input id=remember type=checkbox checked style="width:auto;margin:0 8px 0 0">Keep me signed in on refresh in this tab</label><p style="font-size:14px">This saves your token in tab session storage. Use only on a trusted device and sign out when finished.</p><button class=gold style="margin:auto">Open dashboard</button></form><p id=msg role=alert style="color:#ffe478"></p></section>'
 $('form').onsubmit=e=>{e.preventDefault();openAdmin($('input[type=password]').value.trim(),$('#remember').checked)}
 }
 async function registry(task,body){
