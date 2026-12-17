@@ -1,5 +1,18 @@
 {
   "time": "00:00",
-  "teams": [],
-  "revision": 20
+  "teams": [
+    {
+      "name": "Seblaski",
+      "members": [
+        "Munib",
+        "Rashid",
+        "Mujab",
+        "Hijab",
+        "Kebab"
+      ],
+      "avatar": 0,
+      "year": 2
+    }
+  ],
+  "revision": 21
 }
