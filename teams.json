@@ -1,15 +1,5 @@
 {
   "time": "00:00",
-  "teams": [
-    {
-      "name": "dqdwada",
-      "members": [
-        "wewe",
-        "wwes",
-        "fee"
-      ],
-      "avatar": 0
-    }
-  ],
-  "revision": 11
+  "teams": [],
+  "revision": 12
 }
