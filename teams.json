@@ -1,15 +1,5 @@
 {
   "time": "00:00",
-  "teams": [
-    {
-      "name": "ASHDIHW",
-      "members": [
-        "ssd",
-        "sdsd",
-        "sdsjde"
-      ],
-      "avatar": 0
-    }
-  ],
-  "revision": 9
+  "teams": [],
+  "revision": 10
 }
