@@ -124,7 +124,7 @@ let count=data.teams.length,players=data.teams.reduce((sum,t)=>sum+t.members.len
 main.innerHTML=`<section class=hq>
 <div class="wide panel banner">${bot(0)}<div><div class=tag>SRINEX 2.0 / ORGANIZER</div><h2>CONTROL <b>ROOM</b></h2></div><div class=meters><div><strong>${count}</strong>Teams</div><div><strong>${players}</strong>Players</div></div></div>
 <div class=stack><form class=panel><h3>${icon('Teams')}${a?'Edit team':'Create a team'}</h3><label>Team name<input required id=team maxlength=100 placeholder="Enter your team name"></label><label>Members · one per line<textarea required rows=4 id=members placeholder="Add player names here"></textarea></label><div class=row><button class=gold>${a?'Update team':'Publish team'} ➜</button>${a?'<button type=button onclick="edit=-1;dashboard()">Cancel</button>':''}</div><p id=msg role=status></p></form>
-<details class=panel id=inboxPanel><summary>Junior registrations</summary><p>Review a submission, publish the team, then archive the request.</p><label>Private inbox key<input id=inboxKey type=password autocomplete=off></label><button id=fetchInbox>Open / refresh inbox</button><div id=requests aria-live=polite></div></details><details class=panel id=album><summary>📸 Memory Lane · ${(data.photos||[]).length} photos</summary><label>Public event photo<input id=shot type=file accept="image/*"></label><img id=sample hidden alt="Photo preview" style="max-width:100%;max-height:170px"><label>Caption<input id=caption maxlength=120 placeholder="A moment from SRINEX"></label><button class=gold id=postPhoto>Publish photo</button><p id=photoStatus role=status></p>${(data.photos||[]).map((p,i)=>'<article><img width=70 loading=lazy src="'+esc(p.src)+'" alt=""> '+esc(p.caption)+'<button onclick="hidePhoto('+i+')">Remove from gallery</button></article>').join('')}</details>
+<details class=panel id=inboxPanel><summary>Junior registrations</summary><p>Review a submission, publish the team, then archive the request.</p><label>Choose SRINEX-Inbox-Key.txt to unlock<input type=file id=keyFile accept=".txt,text/plain"></label><details id=pasteKey><summary>Or paste the 48-character inbox key</summary><label>Use the key from the file. Keep your GitHub token separate.<input id=inboxKey type=password autocomplete="new-password" autocapitalize=off spellcheck=false></label></details><br><button id=fetchInbox>Open / refresh inbox</button><div id=requests aria-live=polite></div></details><details class=panel id=album><summary>📸 Memory Lane · ${(data.photos||[]).length} photos</summary><label>Public event photo<input id=shot type=file accept="image/*"></label><img id=sample hidden alt="Photo preview" style="max-width:100%;max-height:170px"><label>Caption<input id=caption maxlength=120 placeholder="A moment from SRINEX"></label><button class=gold id=postPhoto>Publish photo</button><p id=photoStatus role=status></p>${(data.photos||[]).map((p,i)=>'<article><img width=70 loading=lazy src="'+esc(p.src)+'" alt=""> '+esc(p.caption)+'<button onclick="hidePhoto('+i+')">Remove from gallery</button></article>').join('')}</details>
 <details class=panel><summary><span>${esc(data.time)} IST</span>Countdown</summary><label>18 December 2026, IST<input type=time id=start required></label><button id=change>Save time</button></details></div>
 <div class=stack><div><div class=cap style="background:#14154ee8;padding:10px 16px;border-radius:14px"><span class=tag>● Live preview</span><span id=slots></span></div><div id=preview></div><button id=swap type=button style="margin:14px auto 0">Change avatar</button></div>
 <div class=panel><div class=cap><h3>Team roster</h3><a href="#teams">View teams ↗</a></div><input id=find type=search placeholder="Search teams or players" aria-label="Search teams or players"><div id=entries>${count?list(true):'<p>No teams yet. Publish your first team to start the lineup.</p>'}</div><p id=none hidden>No matches found.</p></div></div>
@@ -139,6 +139,11 @@ $('#find').oninput=e=>{let q=e.target.value.trim().toLowerCase(),hits=0
 document.querySelectorAll('#entries article').forEach((node,i)=>{let t=data.teams[i];node.hidden=![t.name,...t.members].some(x=>x.toLowerCase().includes(q));if(!node.hidden)hits++})
 $('#none').hidden=!count||hits>0}
 $('#swap').onclick=()=>{chosen=available(chosen+1);preview()}
+$('#keyFile').onchange=async e=>{
+const file=e.target.files[0];if(!file)return
+e.target.value=''
+if(file.size>200)return $('#requests').textContent='Choose the original SRINEX-Inbox-Key.txt file.'
+try{const value=await file.text();if(e.target.isConnected)await inbox(null,value)}catch{$('#requests').textContent='Unable to read the key file.'}}
 $('#fetchInbox').onclick=()=>inbox()
 if(inboxKey){$('#inboxPanel').open=true;inbox()}
 $('#postPhoto').onclick=uploadMemory
@@ -301,18 +306,20 @@ $('form').onsubmit=e=>{e.preventDefault();openAdmin($('input[type=password]').va
 }
 async function registry(task,body){
 let r=await fetch('https://lmhpioyvubtarqsnmvao.supabase.co/rest/v1/rpc/'+task,{method:'POST',headers:{apikey:'sb_publishable_g6PC_5h4yKV3UQFjhdb2eQ_X3OYvaol','Content-Type':'application/json'},body:JSON.stringify(body)})
-if(!r.ok)throw Error('Request failed')
+if(!r.ok){let error=await r.json().catch(()=>({}));throw Error(error.message==='Access denied'?'The inbox key did not match. Choose the original key file.':'Inbox request failed (HTTP '+r.status+'). Please retry.')}
 if(task==='team_inbox')return await r.json()
 }
 let inboxKey=''
-async function inbox(done=null){
-let view=$('#requests'),field=$('#inboxKey'),passcode=field.value.trim()||inboxKey
+async function inbox(done=null,fileKey){
+let view=$('#requests'),field=$('#inboxKey'),passcode=(fileKey??(inboxKey||field.value)).replace(/[\s\u200b-\u200d\ufeff]/g,'').toLowerCase()
+field.value=''
+if(passcode&&!/^[0-9a-f]{48}$/.test(passcode)){view.textContent='Wrong key format. Choose SRINEX-Inbox-Key.txt. The GitHub token only opens Admin.';return}
 if(!passcode){view.textContent='Enter your private organizer inbox key.';return}
 view.textContent='Loading submissions…'
 try{
 let rows=await registry('team_inbox',{passcode,done})
 if(!view.isConnected)return
-inboxKey=passcode;field.value='';field.placeholder='Unlocked in this tab'
+inboxKey=passcode;field.value='';field.placeholder='Unlocked in this tab';$('#pasteKey').open=false;$('#fetchInbox').textContent='Refresh inbox'
 view.innerHTML=rows.map((t,i)=>'<article><h3>'+esc(t.name)+'</h3>'+t.members.map(esc).join(' • ')+'<div class=row><button data-load="'+i+'">Review team</button><button data-archive="'+i+'">Archive</button></div></article>').join('')||'<p>No pending registrations.</p>'
 view.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{
 if(edit!==-1){alert('Finish editing your current team first.');return}
@@ -320,7 +327,7 @@ if(($('#team').value||$('#members').value)&&!confirm('Replace the current draft?
 let t=rows[b.dataset.load];$('#team').value=t.name;$('#members').value=t.members.join('\n');$('#team').oninput();$('#team').focus();$('form').scrollIntoView({block:'center'})
 })
 view.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>{if(confirm('Archive this submission? This does not publish it.'))inbox(rows[b.dataset.archive].id)})
-}catch{view.textContent='Could not open the inbox. Check the inbox key and connection.'}
+ }catch(err){inboxKey='';view.textContent=err instanceof TypeError?'Could not reach Supabase. Check your connection and try again.':err.message}
 }
 function register(){
 main.innerHTML=`<section class=hq><div class="wide panel banner">${bot(1)}<div><div class=tag>SRINEX 2.0 / JUNIORS</div><h2>TEAM <b>REGISTRATION</b></h2></div></div>
